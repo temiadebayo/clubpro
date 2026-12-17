@@ -1430,9 +1430,13 @@ export async function getHospitalityDashboard(tenantId: string, handleOverride?:
       );
 
       // Top-selling drinks derived from issued docket lines (HOS-022)
+      let totalIssuedUnits = 0;
+      let totalIssuedRevenueMinor = 0;
       const salesByProduct = new Map<string, { name: string; qtyIssued: number; revenueMinor: number }>();
       for (const l of allLines) {
         if (l.status === 'CANCELLED' || l.qtyIssued <= 0) continue;
+        totalIssuedUnits += l.qtyIssued;
+        totalIssuedRevenueMinor += Number(l.lineTotalMinor);
         const cur = salesByProduct.get(l.productNameSnapshot) ?? {
           name: l.productNameSnapshot,
           qtyIssued: 0,
@@ -1455,6 +1459,8 @@ export async function getHospitalityDashboard(tenantId: string, handleOverride?:
           verifiedCollectionsMinor,
           outstandingTotalMinor,
           pendingOrdersCount: allOrders.filter((o) => o.status === 'SUBMITTED').length,
+          totalIssuedUnits,
+          totalIssuedRevenueMinor,
         },
         topDrinks,
         recentOrders: allOrders.slice(0, 8),

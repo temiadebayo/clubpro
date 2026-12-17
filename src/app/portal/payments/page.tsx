@@ -84,65 +84,100 @@ export default function PortalPaymentsPage() {
                       <EmptyState icon={<Receipt className="h-5 w-5" />} title="No payments yet" />
                     </div>
                   ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs">
-                        <thead>
-                          <tr className="border-b border-neutral-200 bg-neutral-50 text-[11px] font-medium text-neutral-500 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400">
-                            <th className="px-5 py-3">Reference</th>
-                            <th className="px-5 py-3">Type</th>
-                            <th className="px-5 py-3">Method</th>
-                            <th className="px-5 py-3">Amount</th>
-                            <th className="px-5 py-3">Status</th>
-                            <th className="px-5 py-3">Date</th>
-                            <th className="px-5 py-3 text-right">Receipt</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800/80">
-                          {payments.map((p: any) => {
-                            const rec = receiptByPayment.get(p.id);
-                            return (
-                              <tr
-                                key={p.id}
-                                className="transition-colors hover:bg-neutral-50 dark:hover:bg-neutral-900/60"
-                              >
-                                <td className="px-5 py-3.5 font-mono font-medium text-neutral-950 dark:text-white">
-                                  {p.paymentRef}
-                                </td>
-                                <td className="px-5 py-3.5 text-neutral-700 dark:text-neutral-300">
+                    <>
+                      <div className="divide-y divide-neutral-100 dark:divide-neutral-800 sm:hidden">
+                        {payments.map((p: any) => {
+                          const rec = receiptByPayment.get(p.id);
+                          return (
+                            <div
+                              key={p.id}
+                              onClick={() => rec && setReceiptId(rec.id)}
+                              className={`flex items-center justify-between gap-3 px-4 py-3.5 text-xs ${
+                                rec ? 'cursor-pointer active:bg-neutral-50 dark:active:bg-neutral-900' : ''
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <p className="truncate font-medium text-neutral-950 dark:text-white">
                                   {p.obligationType.replace(/_/g, ' ').toLowerCase()}
-                                </td>
-                                <td className="px-5 py-3.5 text-neutral-500 dark:text-neutral-400">
-                                  {p.method.replace(/_/g, ' ').toLowerCase()}
-                                </td>
-                                <td className="px-5 py-3.5 font-mono font-semibold tabular-nums text-neutral-950 dark:text-white">
+                                </p>
+                                <p className="mt-0.5 truncate font-mono text-[11px] text-neutral-500">
+                                  {p.paymentRef} · {formatDateTimeShort(p.createdAt)}
+                                </p>
+                              </div>
+                              <div className="shrink-0 space-y-1 text-right">
+                                <p className="font-mono font-semibold tabular-nums text-neutral-950 dark:text-white">
                                   {formatNaira(p.amountMinor, p.currency)}
-                                </td>
-                                <td className="px-5 py-3.5">
+                                </p>
+                                <div className="flex items-center justify-end gap-1.5">
                                   <StatusBadge status={p.status} />
-                                </td>
-                                <td className="px-5 py-3.5 text-neutral-500 dark:text-neutral-400">
-                                  {formatDateTimeShort(p.createdAt)}
-                                </td>
-                                <td className="px-5 py-3.5 text-right">
-                                  {rec ? (
-                                    <button
-                                      type="button"
-                                      onClick={() => setReceiptId(rec.id)}
-                                      className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-xs font-medium text-neutral-900 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
-                                    >
-                                      <FileText className="h-3.5 w-3.5" />
-                                      {rec.receiptRef}
-                                    </button>
-                                  ) : (
-                                    <span className="text-neutral-400">—</span>
-                                  )}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
+                                  {rec && <FileText className="h-3.5 w-3.5 text-neutral-400" />}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <div className="hidden overflow-x-auto sm:block">
+                        <table className="w-full text-left text-xs">
+                          <thead>
+                            <tr className="border-b border-neutral-200 bg-neutral-50 text-[11px] font-medium text-neutral-500 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400">
+                              <th className="px-5 py-3">Reference</th>
+                              <th className="px-5 py-3">Type</th>
+                              <th className="px-5 py-3">Method</th>
+                              <th className="px-5 py-3">Amount</th>
+                              <th className="px-5 py-3">Status</th>
+                              <th className="px-5 py-3">Date</th>
+                              <th className="px-5 py-3 text-right">Receipt</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800/80">
+                            {payments.map((p: any) => {
+                              const rec = receiptByPayment.get(p.id);
+                              return (
+                                <tr
+                                  key={p.id}
+                                  className="transition-colors hover:bg-neutral-50 dark:hover:bg-neutral-900/60"
+                                >
+                                  <td className="px-5 py-3.5 font-mono font-medium text-neutral-950 dark:text-white">
+                                    {p.paymentRef}
+                                  </td>
+                                  <td className="px-5 py-3.5 text-neutral-700 dark:text-neutral-300">
+                                    {p.obligationType.replace(/_/g, ' ').toLowerCase()}
+                                  </td>
+                                  <td className="px-5 py-3.5 text-neutral-500 dark:text-neutral-400">
+                                    {p.method.replace(/_/g, ' ').toLowerCase()}
+                                  </td>
+                                  <td className="px-5 py-3.5 font-mono font-semibold tabular-nums text-neutral-950 dark:text-white">
+                                    {formatNaira(p.amountMinor, p.currency)}
+                                  </td>
+                                  <td className="px-5 py-3.5">
+                                    <StatusBadge status={p.status} />
+                                  </td>
+                                  <td className="px-5 py-3.5 text-neutral-500 dark:text-neutral-400">
+                                    {formatDateTimeShort(p.createdAt)}
+                                  </td>
+                                  <td className="px-5 py-3.5 text-right">
+                                    {rec ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => setReceiptId(rec.id)}
+                                        className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-xs font-medium text-neutral-900 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"
+                                      >
+                                        <FileText className="h-3.5 w-3.5" />
+                                        {rec.receiptRef}
+                                      </button>
+                                    ) : (
+                                      <span className="text-neutral-400">—</span>
+                                    )}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
                   )}
                 </Card>
               </>

@@ -9,11 +9,17 @@ import { formatMoney, minorToMajor } from '@/lib/money';
 import { exportRowsToCsv, exportRowsToXlsx } from '@/lib/csv-xlsx';
 import { writeAuditLog, type AuditActor } from '@/modules/audit/service';
 
+const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
 export async function getClubDashboard(tenantId: string, handleOverride?: DbClientHandle) {
   return withTenantContext(
     tenantId,
     async (tx) => {
       const allMembers = await tx.select().from(members).where(eq(members.tenantId, tenantId));
+      const allCategories = await tx
+        .select()
+        .from(membershipCategories)
+        .where(eq(membershipCategories.tenantId, tenantId));
       const allSubs = await tx
         .select()
         .from(memberSubscriptions)
@@ -42,6 +48,22 @@ export async function getClubDashboard(tenantId: string, handleOverride?: DbClie
       for (const s of currentSubs) {
         subStatusCounts[s.status] = (subStatusCounts[s.status] ?? 0) + 1;
       }
+      const unassignedCount = Math.max(0, allMembers.length - currentSubs.length);
+      if (unassignedCount > 0) {
+        subStatusCounts.NONE = unassignedCount;
+      }
+
+      const categoryCounts = new Map<string, number>();
+      for (const m of allMembers) {
+        categoryCounts.set(m.categoryId, (categoryCounts.get(m.categoryId) ?? 0) + 1);
+      }
+      const categoryBreakdown = allCategories
+        .map((c) => ({
+          code: c.code,
+          name: c.name,
+          count: categoryCounts.get(c.id) ?? 0,
+        }))
+        .sort((a, b) => b.count - a.count);
 
       const verifiedPayments = allPayments.filter((p) => p.status === 'VERIFIED');
       const subscriptionCollectionsMinor = verifiedPayments
@@ -51,7 +73,45 @@ export async function getClubDashboard(tenantId: string, handleOverride?: DbClie
         .filter((p) => p.obligationType !== 'SUBSCRIPTION')
         .reduce((s, p) => s + Number(p.amountMinor), 0);
 
-      const pendingPayments = allPayments.filter((p) => p.status === 'PENDING');
+      const now = new Date();
+      const monthlyCollections: Array<{
+        monthKey: string;
+        label: string;
+        subscriptionMinor: number;
+        hospitalityMinor: number;
+        totalMinor: number;
+        count: number;
+      }> = [];
+      const monthMap = new Map<string, (typeof monthlyCollections)[number]>();
+      for (let i = 5; i >= 0; i--) {
+        const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+        const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+        const bucket = {
+          monthKey: key,
+          label: MONTH_SHORT[d.getUTCMonth()],
+          subscriptionMinor: 0,
+          hospitalityMinor: 0,
+          totalMinor: 0,
+          count: 0,
+        };
+        monthlyCollections.push(bucket);
+        monthMap.set(key, bucket);
+      }
+      for (const p of verifiedPayments) {
+        const dt = new Date(p.verifiedAt ?? p.createdAt);
+        const key = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}`;
+        const bucket = monthMap.get(key);
+        if (!bucket) continue;
+        const amt = Number(p.amountMinor);
+        if (p.obligationType === 'SUBSCRIPTION') bucket.subscriptionMinor += amt;
+        else bucket.hospitalityMinor += amt;
+        bucket.totalMinor += amt;
+        bucket.count += 1;
+      }
+
+      const pendingPayments = allPayments.filter(
+        (p) => p.status === 'PENDING' || p.status === 'INITIATED'
+      );
       const outstandingBalanceMinor = allBalances
         .filter((b) => b.status !== 'SETTLED')
         .reduce((s, b) => s + Number(b.remainingAmountMinor), 0);
@@ -60,15 +120,21 @@ export async function getClubDashboard(tenantId: string, handleOverride?: DbClie
         a.effectiveEligibility.includes('RESTRICTED')
       ).length;
       const failedAccessSyncCount = syncEvents.filter((e) => e.status === 'FAILED').length;
+      const inGoodStandingSubscriptions =
+        (subStatusCounts.ACTIVE ?? 0) +
+        (subStatusCounts.EXPIRING_SOON ?? 0) +
+        (subStatusCounts.EXEMPTED ?? 0);
 
       return {
         membership: {
           totalMembers: allMembers.length,
           activeStandingMembers: allMembers.filter((m) => m.standing === 'ACTIVE').length,
           activeSubscriptions: subStatusCounts.ACTIVE ?? 0,
+          inGoodStandingSubscriptions,
           expiringSoonCount: subStatusCounts.EXPIRING_SOON ?? 0,
           expiredOrGraceCount: (subStatusCounts.EXPIRED ?? 0) + (subStatusCounts.GRACE_PERIOD ?? 0),
           subStatusCounts,
+          categoryBreakdown,
         },
         finance: {
           subscriptionCollectionsMinor,
@@ -92,6 +158,7 @@ export async function getClubDashboard(tenantId: string, handleOverride?: DbClie
           ).length,
           deferredDocketsCount: allDockets.filter((d) => d.status === 'PENDING_PAYMENT').length,
         },
+        monthlyCollections,
         recentPayments: allPayments.slice(0, 8),
       };
     },

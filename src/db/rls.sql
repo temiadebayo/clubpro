@@ -5,6 +5,9 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'clubpro_app') THEN
     CREATE ROLE clubpro_app NOLOGIN NOBYPASSRLS NOSUPERUSER NOCREATEDB NOCREATEROLE;
   END IF;
+  IF current_user <> 'clubpro_app' THEN
+    EXECUTE format('GRANT clubpro_app TO %I', current_user);
+  END IF;
 END
 $$;
 
@@ -12,33 +15,91 @@ GRANT USAGE ON SCHEMA public TO clubpro_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO clubpro_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO clubpro_app;
 
--- Enforce append-only immutability on audit_logs
-REVOKE UPDATE, DELETE ON audit_logs FROM clubpro_app;
+-- Lock down Supabase PostgREST roles if present (Club Pro only accesses DB server-side)
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon;
+    REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM anon;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    REVOKE ALL ON ALL TABLES IN SCHEMA public FROM authenticated;
+    REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM authenticated;
+  END IF;
+END
+$$;
 
-CREATE OR REPLACE FUNCTION prevent_audit_log_mutation()
-RETURNS TRIGGER AS $$
+-- Enforce append-only immutability on audit_logs
+REVOKE UPDATE, DELETE ON public.audit_logs FROM clubpro_app;
+
+CREATE OR REPLACE FUNCTION public.prevent_audit_log_mutation()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
 BEGIN
   RAISE EXCEPTION 'audit_logs is immutable and append-only';
 END;
-$$ LANGUAGE plpgsql;
+$$;
 
-DROP TRIGGER IF EXISTS audit_logs_immutable_trigger ON audit_logs;
+DROP TRIGGER IF EXISTS audit_logs_immutable_trigger ON public.audit_logs;
 CREATE TRIGGER audit_logs_immutable_trigger
-  BEFORE UPDATE OR DELETE ON audit_logs
-  FOR EACH ROW EXECUTE FUNCTION prevent_audit_log_mutation();
+  BEFORE UPDATE OR DELETE ON public.audit_logs
+  FOR EACH ROW EXECUTE FUNCTION public.prevent_audit_log_mutation();
 
--- Helper function to check tenant context cleanly inside RLS policies
-CREATE OR REPLACE FUNCTION current_app_tenant_id()
-RETURNS uuid AS $$
+-- Helper functions for tenant & platform context inside RLS policies
+CREATE OR REPLACE FUNCTION public.current_app_tenant_id()
+RETURNS uuid
+LANGUAGE sql
+STABLE
+SET search_path = pg_catalog
+AS $$
   SELECT NULLIF(current_setting('app.tenant_id', true), '')::uuid;
-$$ LANGUAGE sql STABLE;
+$$;
 
-CREATE OR REPLACE FUNCTION is_platform_scope()
-RETURNS boolean AS $$
+CREATE OR REPLACE FUNCTION public.is_platform_scope()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SET search_path = pg_catalog
+AS $$
   SELECT COALESCE(current_setting('app.scope', true), '') = 'platform_admin';
-$$ LANGUAGE sql STABLE;
+$$;
 
--- Enable and FORCE RLS on all tenant-owned tables
+GRANT EXECUTE ON FUNCTION public.current_app_tenant_id(), public.is_platform_scope() TO clubpro_app;
+
+-- Enable RLS on platform & auth tables (blocks anon/authenticated Data API access; permits scoped clubpro_app)
+DO $$
+DECLARE
+  tbl text;
+  platform_tables text[] := ARRAY[
+    'saas_plans',
+    'tenants',
+    'tenant_configs',
+    'saas_invoices',
+    'saas_payments',
+    'support_sessions',
+    'users',
+    'sessions',
+    'password_reset_tokens',
+    'webhook_events'
+  ];
+BEGIN
+  FOREACH tbl IN ARRAY platform_tables LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', tbl);
+    EXECUTE format('DROP POLICY IF EXISTS clubpro_app_policy ON public.%I', tbl);
+    EXECUTE format(
+      'CREATE POLICY clubpro_app_policy ON public.%I
+       FOR ALL TO clubpro_app
+       USING (public.is_platform_scope() OR public.current_app_tenant_id() IS NOT NULL)
+       WITH CHECK (public.is_platform_scope() OR public.current_app_tenant_id() IS NOT NULL)',
+      tbl
+    );
+  END LOOP;
+END
+$$;
+
+-- Enable and FORCE RLS on all 29 tenant-owned tables
 DO $$
 DECLARE
   tbl text;
@@ -75,13 +136,14 @@ DECLARE
   ];
 BEGIN
   FOREACH tbl IN ARRAY tenant_tables LOOP
-    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', tbl);
-    EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', tbl);
-    EXECUTE format('DROP POLICY IF EXISTS tenant_isolation_policy ON %I', tbl);
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', tbl);
+    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', tbl);
+    EXECUTE format('DROP POLICY IF EXISTS tenant_isolation_policy ON public.%I', tbl);
     EXECUTE format(
-      'CREATE POLICY tenant_isolation_policy ON %I
-       USING (is_platform_scope() OR tenant_id = current_app_tenant_id())
-       WITH CHECK (is_platform_scope() OR tenant_id = current_app_tenant_id())',
+      'CREATE POLICY tenant_isolation_policy ON public.%I
+       FOR ALL TO clubpro_app
+       USING (public.is_platform_scope() OR tenant_id = public.current_app_tenant_id())
+       WITH CHECK (public.is_platform_scope() OR tenant_id = public.current_app_tenant_id())',
       tbl
     );
   END LOOP;

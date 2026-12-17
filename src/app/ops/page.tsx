@@ -327,7 +327,12 @@ export default function OpsPage() {
               <KpiCard
                 label="SaaS collected"
                 value={formatNaira(data.summary.totalSaasCollectedMinor)}
-                hint="Settled invoices"
+                hint={`${Math.round((data.summary.totalSaasCollectedMinor / Math.max(1, data.summary.totalSaasBilledMinor)) * 100)}% collected`}
+                progress={Math.round(
+                  (data.summary.totalSaasCollectedMinor /
+                    Math.max(1, data.summary.totalSaasBilledMinor)) *
+                    100
+                )}
                 icon={<Shield className="h-4 w-4" />}
               />
               <KpiCard

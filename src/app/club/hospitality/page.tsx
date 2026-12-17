@@ -275,61 +275,131 @@ export default function ClubHospitalityPage() {
           />
 
           {tab === 'overview' && dash && (
-            <div className="grid gap-5 lg:grid-cols-2">
-              <Card title="Top drinks">
-                <div className="space-y-4">
-                  {dash.topDrinks.map((d: any) => {
-                    const widthPct = Math.round((Number(d.qtyIssued) / maxDrinkQty) * 100);
-                    return (
-                      <div key={d.name} className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-medium text-neutral-950 dark:text-white">
-                            {d.name}
-                          </span>
-                          <span className="font-mono font-semibold tabular-nums text-neutral-700 dark:text-neutral-300">
-                            {d.qtyIssued} · {formatNaira(d.revenueMinor)}
-                          </span>
-                        </div>
-                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800">
-                          <div
-                            className="h-full rounded-full bg-neutral-950 dark:bg-white"
-                            style={{ width: `${widthPct}%` }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                  {dash.topDrinks.length === 0 && (
-                    <p className="py-4 text-center text-xs text-neutral-500">No items served yet.</p>
-                  )}
-                </div>
-              </Card>
-
-              <Card title="Recent orders">
-                <div className="space-y-2.5">
-                  {dash.recentOrders.map((o: any) => (
-                    <div
-                      key={o.id}
-                      className="flex items-center justify-between rounded-lg border border-neutral-200 bg-neutral-50/50 px-3.5 py-2.5 text-xs dark:border-neutral-800 dark:bg-neutral-900/50"
-                    >
-                      <div>
-                        <span className="font-mono font-medium text-neutral-950 dark:text-white">
-                          {o.orderRef}
-                        </span>
-                        {o.isGuestOrder && (
-                          <span className="ml-2 rounded border border-neutral-200 px-1.5 py-0.5 text-[10px] text-neutral-600 dark:border-neutral-700 dark:text-neutral-300">
-                            Guest: {o.guestName}
-                          </span>
+            <div className="space-y-5">
+              {(() => {
+                const verified = Number(dash.metrics.verifiedCollectionsMinor || 0);
+                const open = Number(dash.metrics.activeValueMinor || 0);
+                const awaiting = Number(dash.metrics.awaitingValueMinor || 0);
+                const deferred = Number(dash.metrics.outstandingTotalMinor || 0);
+                const mixTotal = Math.max(1, verified + open + awaiting + deferred);
+                const segments = [
+                  { label: 'Verified', value: verified, cls: 'bg-neutral-950 dark:bg-white' },
+                  { label: 'Open tabs', value: open, cls: 'bg-neutral-600 dark:bg-neutral-300' },
+                  { label: 'Awaiting pay', value: awaiting, cls: 'bg-neutral-400 dark:bg-neutral-500' },
+                  { label: 'Deferred', value: deferred, cls: 'bg-neutral-300 dark:bg-neutral-700' },
+                ];
+                return (
+                  <Card
+                    title="Bar revenue mix"
+                    action={
+                      <span className="font-mono text-xs font-semibold tabular-nums text-neutral-950 dark:text-white">
+                        {formatNaira(verified + open + awaiting + deferred, auth.tenant?.currency)}
+                      </span>
+                    }
+                  >
+                    <div className="space-y-3">
+                      <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800">
+                        {segments.map((seg) =>
+                          seg.value > 0 ? (
+                            <div
+                              key={seg.label}
+                              className={seg.cls}
+                              style={{ width: `${(seg.value / mixTotal) * 100}%` }}
+                              title={`${seg.label}: ${formatNaira(seg.value, auth.tenant?.currency)}`}
+                            />
+                          ) : null
                         )}
-                        <p className="mt-0.5 text-[11px] text-neutral-500">
-                          {formatDateTimeShort(o.submittedAt)}
-                        </p>
                       </div>
-                      <StatusBadge status={o.status} />
+                      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 text-xs">
+                        {segments.map((seg) => (
+                          <div key={seg.label} className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-neutral-600 dark:text-neutral-400">
+                              <span className={`h-2 w-2 rounded-sm ${seg.cls}`} />
+                              {seg.label}
+                            </span>
+                            <span className="font-mono font-semibold tabular-nums text-neutral-950 dark:text-white">
+                              {formatNaira(seg.value, auth.tenant?.currency)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  ))}
-                </div>
-              </Card>
+                  </Card>
+                );
+              })()}
+
+              <div className="grid gap-5 lg:grid-cols-2">
+                <Card
+                  title="Top drinks"
+                  action={
+                    <span className="font-mono text-xs text-neutral-500">
+                      {dash.metrics.totalIssuedUnits ??
+                        dash.topDrinks.reduce((s: number, d: any) => s + Number(d.qtyIssued || 0), 0)}{' '}
+                      issued
+                    </span>
+                  }
+                >
+                  <div className="space-y-4">
+                    {dash.topDrinks.map((d: any) => {
+                      const totalUnits = Math.max(
+                        1,
+                        dash.metrics.totalIssuedUnits ??
+                          dash.topDrinks.reduce((s: number, x: any) => s + Number(x.qtyIssued || 0), 0)
+                      );
+                      const widthPct = (Number(d.qtyIssued) / maxDrinkQty) * 100;
+                      const unitShare = Math.round((Number(d.qtyIssued) / totalUnits) * 100);
+                      return (
+                        <div key={d.name} className="space-y-1.5">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-medium text-neutral-950 dark:text-white">
+                              {d.name}{' '}
+                              <span className="text-neutral-400">({unitShare}%)</span>
+                            </span>
+                            <span className="font-mono font-semibold tabular-nums text-neutral-700 dark:text-neutral-300">
+                              {d.qtyIssued} · {formatNaira(d.revenueMinor, auth.tenant?.currency)}
+                            </span>
+                          </div>
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800">
+                            <div
+                              className="h-full rounded-full bg-neutral-950 dark:bg-white"
+                              style={{ width: `${widthPct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                    {dash.topDrinks.length === 0 && (
+                      <p className="py-4 text-center text-xs text-neutral-500">No items served yet.</p>
+                    )}
+                  </div>
+                </Card>
+
+                <Card title="Recent orders">
+                  <div className="space-y-2.5">
+                    {dash.recentOrders.map((o: any) => (
+                      <div
+                        key={o.id}
+                        className="flex items-center justify-between rounded-lg border border-neutral-200 bg-neutral-50/50 px-3.5 py-2.5 text-xs dark:border-neutral-800 dark:bg-neutral-900/50"
+                      >
+                        <div>
+                          <span className="font-mono font-medium text-neutral-950 dark:text-white">
+                            {o.orderRef}
+                          </span>
+                          {o.isGuestOrder && (
+                            <span className="ml-2 rounded border border-neutral-200 px-1.5 py-0.5 text-[10px] text-neutral-600 dark:border-neutral-700 dark:text-neutral-300">
+                              Guest: {o.guestName}
+                            </span>
+                          )}
+                          <p className="mt-0.5 text-[11px] text-neutral-500">
+                            {formatDateTimeShort(o.submittedAt)}
+                          </p>
+                        </div>
+                        <StatusBadge status={o.status} />
+                      </div>
+                    ))}
+                  </div>
+                </Card>
+              </div>
             </div>
           )}
 

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { Pool } from 'pg';
+import { Pool, type PoolConfig } from 'pg';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle as drizzlePg, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { drizzle as drizzlePglite, type PgliteDatabase } from 'drizzle-orm/pglite';
@@ -50,11 +50,56 @@ function getDataDir(): string {
   return process.env.CLUBPRO_PGLITE_DIR || path.resolve(process.cwd(), '.data', 'pglite');
 }
 
+function resolveDatabaseUrl(opts?: { memory?: boolean; databaseUrl?: string }): string | undefined {
+  if (opts?.memory) {
+    return undefined;
+  }
+  return (
+    opts?.databaseUrl ??
+    process.env.DATABASE_URL ??
+    process.env.POSTGRES_URL ??
+    process.env.SUPABASE_DB_URL
+  );
+}
+
+function buildPgPoolConfig(rawUrl: string): PoolConfig {
+  const base: PoolConfig = {
+    max: Math.max(1, Number(process.env.PG_POOL_MAX || 5)),
+    idleTimeoutMillis: 10_000,
+    connectionTimeoutMillis: 10_000,
+  };
+
+  try {
+    const url = new URL(rawUrl);
+    const localHosts = new Set(['localhost', '127.0.0.1', '::1', 'postgres', 'db']);
+    const isLocal = localHosts.has(url.hostname.toLowerCase());
+    const sslmode = (url.searchParams.get('sslmode') || '').toLowerCase();
+
+    if (sslmode === 'disable') {
+      return { ...base, connectionString: rawUrl };
+    }
+    if (sslmode === 'verify-full' || sslmode === 'verify-ca') {
+      return { ...base, connectionString: rawUrl };
+    }
+    if (!isLocal || sslmode === 'require' || sslmode === 'prefer') {
+      url.searchParams.delete('sslmode');
+      return {
+        ...base,
+        connectionString: url.toString(),
+        ssl: { rejectUnauthorized: false },
+      };
+    }
+    return { ...base, connectionString: rawUrl };
+  } catch {
+    return { ...base, connectionString: rawUrl };
+  }
+}
+
 export function createDbHandle(opts?: { memory?: boolean; databaseUrl?: string }): DbClientHandle {
-  const databaseUrl = opts?.memory ? undefined : opts?.databaseUrl ?? process.env.DATABASE_URL;
+  const databaseUrl = resolveDatabaseUrl(opts);
 
   if (databaseUrl && databaseUrl.trim().length > 0) {
-    const pool = new Pool({ connectionString: databaseUrl });
+    const pool = new Pool(buildPgPoolConfig(databaseUrl));
     const db = drizzlePg(pool, { schema });
     return {
       kind: 'pg',
@@ -111,7 +156,42 @@ export async function applyMigrationsOnHandle(handle: DbClientHandle): Promise<v
 export async function ensureDbReady(): Promise<DbClientHandle> {
   const handle = getDbHandle();
   if (!g.__clubproReadyPromise) {
-    g.__clubproReadyPromise = applyMigrationsOnHandle(handle);
+    g.__clubproReadyPromise = (async () => {
+      if (handle.kind === 'pg' && handle.pool) {
+        const checkSql = `
+          SELECT
+            to_regclass('public.audit_logs') IS NOT NULL AS has_schema,
+            EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'clubpro_app') AS has_role
+        `;
+        const quickCheck = await handle.pool.query<{ has_schema: boolean; has_role: boolean }>(
+          checkSql
+        );
+        const ready = quickCheck.rows[0]?.has_schema && quickCheck.rows[0]?.has_role;
+        if (ready) {
+          return;
+        }
+
+        const client = await handle.pool.connect();
+        try {
+          await client.query(`SELECT pg_advisory_lock(hashtext('clubpro_schema_init'))`);
+          const recheck = await client.query<{ has_schema: boolean; has_role: boolean }>(checkSql);
+          if (!(recheck.rows[0]?.has_schema && recheck.rows[0]?.has_role)) {
+            await client.query(SCHEMA_DDL);
+            await client.query(loadRlsSql());
+          }
+        } finally {
+          await client
+            .query(`SELECT pg_advisory_unlock(hashtext('clubpro_schema_init'))`)
+            .catch(() => undefined);
+          client.release();
+        }
+      } else {
+        await applyMigrationsOnHandle(handle);
+      }
+    })().catch((err) => {
+      g.__clubproReadyPromise = undefined;
+      throw err;
+    });
   }
   await g.__clubproReadyPromise;
   return handle;

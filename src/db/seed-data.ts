@@ -731,8 +731,8 @@ export async function seedDatabase(handleOverride?: DbClientHandle) {
         }))
       );
 
-      // Verified Subscription Payments + Receipts for m1 & m3
-      const [subPay1, subPay2] = await tx
+      // Verified & Pending Subscription Payments + Receipts across active/expiring/pending members
+      const [subPay1, subPay2, subPayM2, subPayM9, subPayMOverlap] = await tx
         .insert(payments)
         .values([
           {
@@ -749,6 +749,7 @@ export async function seedDatabase(handleOverride?: DbClientHandle) {
             status: 'VERIFIED',
             recordedByUserId: igcGm.id,
             verifiedByUserId: igcFinance.id,
+            createdAt: daysFromNow(-120),
             verifiedAt: daysFromNow(-120),
             verificationSource: 'WEBHOOK',
           },
@@ -766,8 +767,79 @@ export async function seedDatabase(handleOverride?: DbClientHandle) {
             status: 'VERIFIED',
             recordedByUserId: igcGm.id,
             verifiedByUserId: igcFinance.id,
+            createdAt: daysFromNow(-60),
             verifiedAt: daysFromNow(-60),
             verificationSource: 'FINANCE_VERIFICATION',
+          },
+          {
+            tenantId,
+            paymentRef: 'PAY-IGC-20251228-N201',
+            memberUuid: m2.id,
+            obligationType: 'SUBSCRIPTION',
+            obligationId: subs[1].id,
+            amountMinor: planLadies.feeMinor,
+            method: 'ONLINE_GATEWAY',
+            provider: 'PAYSTACK',
+            providerReference: 'PSK-202588',
+            payerName: 'Ngozi Eze',
+            status: 'VERIFIED',
+            recordedByUserId: igcGm.id,
+            verifiedByUserId: igcFinance.id,
+            createdAt: daysFromNow(-353),
+            verifiedAt: daysFromNow(-353),
+            verificationSource: 'WEBHOOK',
+          },
+          {
+            tenantId,
+            paymentRef: 'PAY-IGC-20260918-S902',
+            memberUuid: m9.id,
+            obligationType: 'SUBSCRIPTION',
+            obligationId: subs[8].id,
+            amountMinor: planCorp.feeMinor,
+            method: 'BANK_TRANSFER',
+            provider: 'OFFLINE',
+            providerReference: 'NIP-771204',
+            payerName: 'Sadiq Abubakar',
+            status: 'VERIFIED',
+            recordedByUserId: igcGm.id,
+            verifiedByUserId: igcFinance.id,
+            createdAt: daysFromNow(-90),
+            verifiedAt: daysFromNow(-90),
+            verificationSource: 'FINANCE_VERIFICATION',
+          },
+          {
+            tenantId,
+            paymentRef: 'PAY-IGC-20261117-K100',
+            memberUuid: mOverlap.id,
+            obligationType: 'SUBSCRIPTION',
+            obligationId: subs[9].id,
+            amountMinor: planFull.feeMinor,
+            method: 'POS_CARD',
+            provider: 'OFFLINE',
+            providerReference: 'POS-441098',
+            payerName: 'Kunle Afolayan',
+            status: 'VERIFIED',
+            recordedByUserId: igcGm.id,
+            verifiedByUserId: igcFinance.id,
+            createdAt: daysFromNow(-30),
+            verifiedAt: daysFromNow(-30),
+            verificationSource: 'FINANCE_VERIFICATION',
+          },
+          {
+            tenantId,
+            paymentRef: 'PAY-IGC-20261215-R801',
+            memberUuid: m8.id,
+            obligationType: 'SUBSCRIPTION',
+            obligationId: subs[7].id,
+            amountMinor: planFull.feeMinor,
+            method: 'BANK_TRANSFER',
+            provider: 'OFFLINE',
+            providerReference: 'NIP-PENDING-801',
+            payerName: 'Rotimi Coker',
+            status: 'PENDING',
+            recordedByUserId: igcGm.id,
+            notes: 'Awaiting bank statement confirmation',
+            createdAt: daysFromNow(-2),
           },
         ])
         .returning();
@@ -795,6 +867,42 @@ export async function seedDatabase(handleOverride?: DbClientHandle) {
           amountMinor: subPay2.amountMinor,
           paymentMethod: subPay2.method,
           issuedAt: daysFromNow(-60),
+          issuedByUserId: igcFinance.id,
+        },
+        {
+          tenantId,
+          receiptRef: 'RCP-IGC-20251228-N201',
+          paymentId: subPayM2.id,
+          memberUuid: m2.id,
+          obligationType: 'SUBSCRIPTION',
+          obligationSummary: 'Club Membership Subscription (Annual Lady Membership)',
+          amountMinor: subPayM2.amountMinor,
+          paymentMethod: subPayM2.method,
+          issuedAt: daysFromNow(-353),
+          issuedByUserId: igcFinance.id,
+        },
+        {
+          tenantId,
+          receiptRef: 'RCP-IGC-20260918-S902',
+          paymentId: subPayM9.id,
+          memberUuid: m9.id,
+          obligationType: 'SUBSCRIPTION',
+          obligationSummary: 'Club Membership Subscription (Annual Corporate Nominee)',
+          amountMinor: subPayM9.amountMinor,
+          paymentMethod: subPayM9.method,
+          issuedAt: daysFromNow(-90),
+          issuedByUserId: igcFinance.id,
+        },
+        {
+          tenantId,
+          receiptRef: 'RCP-IGC-20261117-K100',
+          paymentId: subPayMOverlap.id,
+          memberUuid: mOverlap.id,
+          obligationType: 'SUBSCRIPTION',
+          obligationSummary: 'Club Membership Subscription (Annual Full Membership)',
+          amountMinor: subPayMOverlap.amountMinor,
+          paymentMethod: subPayMOverlap.method,
+          issuedAt: daysFromNow(-30),
           issuedByUserId: igcFinance.id,
         },
       ]);
@@ -967,7 +1075,7 @@ export async function seedDatabase(handleOverride?: DbClientHandle) {
         ])
         .returning();
 
-      const [pStar, pHein, pGuin, pChap, pHenn] = drinkRows;
+      const [pStar, pHein, pGuin, pChap, pHenn, , pWatr, pOrng, pMalt] = drinkRows;
       const todayOp = new Date().toISOString().slice(0, 10);
 
       // Docket 1: OPEN docket for Adewale Balogun (m1)
@@ -1195,6 +1303,7 @@ export async function seedDatabase(handleOverride?: DbClientHandle) {
         payerName: 'Babajide Sanwo',
         status: 'PENDING',
         recordedByUserId: igcWaiter.id,
+        createdAt: hoursFromNow(-3),
         notes: 'POS slip collected at Lounge B',
         metadata: { docketId: dckVerif.id, docketRef: dckVerif.docketRef, billRef: billVerif.billRef },
       });
@@ -1353,6 +1462,7 @@ export async function seedDatabase(handleOverride?: DbClientHandle) {
           status: 'VERIFIED',
           recordedByUserId: igcWaiter.id,
           verifiedByUserId: igcFinance.id,
+          createdAt: daysFromNow(-1),
           verifiedAt: daysFromNow(-1),
           verificationSource: 'FINANCE_VERIFICATION',
         })
@@ -1371,6 +1481,184 @@ export async function seedDatabase(handleOverride?: DbClientHandle) {
         issuedByUserId: igcFinance.id,
       });
 
+      // Historical Settled Bar Dockets (populates all payment channels, Top Drinks & Member Portal ledger)
+      const histTabs = [
+        {
+          docketRef: 'DCK-IGC-20261125-SET6',
+          orderRef: 'ORD-IGC-20261125-006',
+          billRef: 'BIL-IGC-20261125-006',
+          paymentRef: 'PAY-IGC-20261125-H101',
+          receiptRef: 'RCP-IGC-20261125-H101',
+          member: m1,
+          daysAgo: -22,
+          method: 'POS_CARD' as const,
+          provider: 'OFFLINE',
+          providerReference: 'POS-882311',
+          verificationSource: 'FINANCE_VERIFICATION',
+          lines: [
+            { prod: pStar, qty: 4 },
+            { prod: pOrng, qty: 2 },
+            { prod: pWatr, qty: 2 },
+          ],
+        },
+        {
+          docketRef: 'DCK-IGC-20261211-SET7',
+          orderRef: 'ORD-IGC-20261211-007',
+          billRef: 'BIL-IGC-20261211-007',
+          paymentRef: 'PAY-IGC-20261211-H102',
+          receiptRef: 'RCP-IGC-20261211-H102',
+          member: m1,
+          daysAgo: -6,
+          method: 'CASH' as const,
+          provider: 'OFFLINE',
+          providerReference: 'CASH-DESK-102',
+          verificationSource: 'FINANCE_VERIFICATION',
+          lines: [
+            { prod: pHein, qty: 3 },
+            { prod: pChap, qty: 1 },
+            { prod: pMalt, qty: 2 },
+          ],
+        },
+        {
+          docketRef: 'DCK-IGC-20261203-SET8',
+          orderRef: 'ORD-IGC-20261203-008',
+          billRef: 'BIL-IGC-20261203-008',
+          paymentRef: 'PAY-IGC-20261203-H701',
+          receiptRef: 'RCP-IGC-20261203-H701',
+          member: m7,
+          daysAgo: -14,
+          method: 'CASH' as const,
+          provider: 'OFFLINE',
+          providerReference: 'CASH-DESK-087',
+          verificationSource: 'FINANCE_VERIFICATION',
+          lines: [
+            { prod: pStar, qty: 5 },
+            { prod: pGuin, qty: 3 },
+            { prod: pChap, qty: 2 },
+          ],
+        },
+        {
+          docketRef: 'DCK-IGC-20261207-SET9',
+          orderRef: 'ORD-IGC-20261207-009',
+          billRef: 'BIL-IGC-20261207-009',
+          paymentRef: 'PAY-IGC-20261207-H201',
+          receiptRef: 'RCP-IGC-20261207-H201',
+          member: m2,
+          daysAgo: -10,
+          method: 'ONLINE_GATEWAY' as const,
+          provider: 'PAYSTACK',
+          providerReference: 'PSK-778201',
+          verificationSource: 'WEBHOOK',
+          lines: [
+            { prod: pOrng, qty: 2 },
+            { prod: pChap, qty: 1 },
+          ],
+        },
+      ];
+
+      for (const tab of histTabs) {
+        const ts = daysFromNow(tab.daysAgo);
+        const totalMinor = tab.lines.reduce((s, l) => s + l.prod.unitPriceMinor * l.qty, 0);
+        const [dRow] = await tx
+          .insert(dockets)
+          .values({
+            tenantId,
+            docketRef: tab.docketRef,
+            memberUuid: tab.member.id,
+            status: 'SETTLED',
+            runningTotalMinor: totalMinor,
+            openedByUserId: igcBarman.id,
+            openedAt: ts,
+            closedAt: ts,
+            settledAt: ts,
+            operatingDate: ts.toISOString().slice(0, 10),
+          })
+          .returning();
+
+        const [oRow] = await tx
+          .insert(orders)
+          .values({
+            tenantId,
+            orderRef: tab.orderRef,
+            docketId: dRow.id,
+            memberUuid: tab.member.id,
+            waiterUserId: igcWaiter.id,
+            barmanUserId: igcBarman.id,
+            status: 'ISSUED',
+            submittedAt: ts,
+            issuedAt: ts,
+          })
+          .returning();
+
+        await tx.insert(docketLines).values(
+          tab.lines.map((l) => ({
+            tenantId,
+            docketId: dRow.id,
+            orderId: oRow.id,
+            productId: l.prod.id,
+            productNameSnapshot: l.prod.name,
+            unitPriceSnapshotMinor: l.prod.unitPriceMinor,
+            qtyOrdered: l.qty,
+            qtyIssued: l.qty,
+            lineTotalMinor: l.prod.unitPriceMinor * l.qty,
+            status: 'ISSUED',
+          }))
+        );
+
+        const [bRow] = await tx
+          .insert(bills)
+          .values({
+            tenantId,
+            billRef: tab.billRef,
+            docketId: dRow.id,
+            memberUuid: tab.member.id,
+            subtotalMinor: totalMinor,
+            totalMinor,
+            verifiedPaidMinor: totalMinor,
+            remainingMinor: 0,
+            financialStatus: 'SETTLED',
+            generatedByUserId: igcBarman.id,
+            generatedAt: ts,
+            settledAt: ts,
+          })
+          .returning();
+
+        const [pRow] = await tx
+          .insert(payments)
+          .values({
+            tenantId,
+            paymentRef: tab.paymentRef,
+            memberUuid: tab.member.id,
+            obligationType: 'HOSPITALITY_BILL',
+            obligationId: bRow.id,
+            amountMinor: totalMinor,
+            method: tab.method,
+            provider: tab.provider,
+            providerReference: tab.providerReference,
+            payerName: `${tab.member.firstName} ${tab.member.lastName}`,
+            status: 'VERIFIED',
+            recordedByUserId: igcWaiter.id,
+            verifiedByUserId: igcFinance.id,
+            createdAt: ts,
+            verifiedAt: ts,
+            verificationSource: tab.verificationSource,
+          })
+          .returning();
+
+        await tx.insert(receipts).values({
+          tenantId,
+          receiptRef: tab.receiptRef,
+          paymentId: pRow.id,
+          memberUuid: tab.member.id,
+          obligationType: 'HOSPITALITY_BILL',
+          obligationSummary: `Bar Docket Bill (${tab.docketRef})`,
+          amountMinor: totalMinor,
+          paymentMethod: tab.method,
+          issuedAt: ts,
+          issuedByUserId: igcFinance.id,
+        });
+      }
+
       // Sample member notifications
       await tx.insert(notifications).values([
         {
@@ -1383,6 +1671,20 @@ export async function seedDatabase(handleOverride?: DbClientHandle) {
           body: 'An approved deferred balance of ₦25,500.00 remains open on your member account.',
           deliveryStatus: 'DELIVERED',
           sentAt: daysFromNow(-3),
+          createdAt: daysFromNow(-3),
+        },
+        {
+          tenantId,
+          memberUuid: m1.id,
+          recipientAddress: m1.email!,
+          eventCode: 'PAYMENT_VERIFIED',
+          channel: 'IN_APP',
+          title: 'Receipt Issued (RCP-IGC-20261211-H102)',
+          body: 'Your payment of ₦12,900.00 for bar docket DCK-IGC-20261211-SET7 has been verified.',
+          deliveryStatus: 'DELIVERED',
+          sentAt: daysFromNow(-6),
+          createdAt: daysFromNow(-6),
+          readAt: daysFromNow(-6),
         },
         {
           tenantId,
@@ -1394,6 +1696,7 @@ export async function seedDatabase(handleOverride?: DbClientHandle) {
           body: 'Your Annual Lady Membership expires soon. Renew online in the Member Portal to maintain uninterrupted clubhouse access.',
           deliveryStatus: 'DELIVERED',
           sentAt: daysFromNow(-1),
+          createdAt: daysFromNow(-1),
         },
       ]);
 
@@ -1545,38 +1848,73 @@ export async function seedDatabase(handleOverride?: DbClientHandle) {
         ])
         .returning();
 
-      const [vPay] = await tx
+      const [vPay, vPay2] = await tx
         .insert(payments)
-        .values({
-          tenantId,
-          paymentRef: 'PAY-VICC-20261101-V001',
-          memberUuid: viccMembers[0].id,
-          obligationType: 'SUBSCRIPTION',
-          obligationId: vSubs[0].id,
-          amountMinor: planExec.feeMinor,
-          method: 'ONLINE_GATEWAY',
-          provider: 'PAYSTACK',
-          payerName: 'Chidi Nwachukwu',
-          status: 'VERIFIED',
-          recordedByUserId: viccAdmin.id,
-          verifiedByUserId: viccAdmin.id,
-          verifiedAt: daysFromNow(-30),
-          verificationSource: 'WEBHOOK',
-        })
+        .values([
+          {
+            tenantId,
+            paymentRef: 'PAY-VICC-20261101-V001',
+            memberUuid: viccMembers[0].id,
+            obligationType: 'SUBSCRIPTION',
+            obligationId: vSubs[0].id,
+            amountMinor: planExec.feeMinor,
+            method: 'ONLINE_GATEWAY',
+            provider: 'PAYSTACK',
+            payerName: 'Chidi Nwachukwu',
+            status: 'VERIFIED',
+            recordedByUserId: viccAdmin.id,
+            verifiedByUserId: viccAdmin.id,
+            createdAt: daysFromNow(-30),
+            verifiedAt: daysFromNow(-30),
+            verificationSource: 'WEBHOOK',
+          },
+          {
+            tenantId,
+            paymentRef: 'PAY-VICC-20261015-V002',
+            memberUuid: viccMembers[1].id,
+            obligationType: 'SUBSCRIPTION',
+            obligationId: vSubs[1].id,
+            amountMinor: planSoc.feeMinor,
+            method: 'BANK_TRANSFER',
+            provider: 'OFFLINE',
+            providerReference: 'NIP-VICC-202',
+            payerName: 'Temitope Alabi',
+            status: 'VERIFIED',
+            recordedByUserId: viccAdmin.id,
+            verifiedByUserId: viccAdmin.id,
+            createdAt: daysFromNow(-45),
+            verifiedAt: daysFromNow(-45),
+            verificationSource: 'FINANCE_VERIFICATION',
+          },
+        ])
         .returning();
 
-      await tx.insert(receipts).values({
-        tenantId,
-        receiptRef: 'RCP-VICC-20261101-V001',
-        paymentId: vPay.id,
-        memberUuid: viccMembers[0].id,
-        obligationType: 'SUBSCRIPTION',
-        obligationSummary: 'Club Membership Subscription (Annual Executive Membership)',
-        amountMinor: vPay.amountMinor,
-        paymentMethod: vPay.method,
-        issuedAt: daysFromNow(-30),
-        issuedByUserId: viccAdmin.id,
-      });
+      await tx.insert(receipts).values([
+        {
+          tenantId,
+          receiptRef: 'RCP-VICC-20261101-V001',
+          paymentId: vPay.id,
+          memberUuid: viccMembers[0].id,
+          obligationType: 'SUBSCRIPTION',
+          obligationSummary: 'Club Membership Subscription (Annual Executive Membership)',
+          amountMinor: vPay.amountMinor,
+          paymentMethod: vPay.method,
+          issuedAt: daysFromNow(-30),
+          issuedByUserId: viccAdmin.id,
+        },
+        {
+          tenantId,
+          receiptRef: 'RCP-VICC-20261015-V002',
+          paymentId: vPay2.id,
+          memberUuid: viccMembers[1].id,
+          obligationType: 'SUBSCRIPTION',
+          obligationSummary: 'Club Membership Subscription (Annual Social Membership)',
+          amountMinor: vPay2.amountMinor,
+          paymentMethod: vPay2.method,
+          issuedAt: daysFromNow(-45),
+          issuedByUserId: viccAdmin.id,
+        },
+      ]);
 
       await tx.insert(auditLogs).values({
         tenantId,
