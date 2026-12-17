@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: clubpro-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: clubpro
+      POSTGRES_PASSWORD: clubpro_dev_password
+      POSTGRES_DB: clubpro
+    ports:
+      - '5432:5432'
+    volumes:
+      - clubpro_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U clubpro -d clubpro']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  clubpro_pgdata:
