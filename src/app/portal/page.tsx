@@ -8,10 +8,10 @@ import {
   CreditCard,
   KeyRound,
   Receipt,
-  ShieldCheck,
   Wine,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { BrandLogo } from '@/components/BrandLogo';
 import {
   AlertBanner,
   Card,
@@ -102,9 +102,7 @@ export default function PortalHomePage() {
                     <div className="flex h-full flex-col justify-between rounded-xl border border-neutral-800 bg-neutral-950 p-6 text-white shadow-card dark:border-neutral-800 dark:bg-[#141414]">
                       <div className="flex items-start justify-between gap-4">
                         <div className="flex items-center gap-3">
-                          <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white">
-                            <ShieldCheck className="h-4 w-4" />
-                          </div>
+                          <BrandLogo size="sm" surface="dark" />
                           <div>
                             <p className="font-mono text-[10px] uppercase tracking-wider text-neutral-400">
                               {data.tenant?.shortCode || 'CLUB'}

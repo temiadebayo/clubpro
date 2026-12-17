@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Printer, X } from 'lucide-react';
+import { BrandLogo } from './BrandLogo';
 import { StatusBadge, apiFetch, formatDateTimeShort, formatNaira } from './ui';
 
 export function ReceiptModal({
@@ -77,16 +78,19 @@ export function ReceiptModal({
           {data && (
             <div className="space-y-5">
               <div className="flex items-start justify-between gap-4 border-b border-neutral-200 pb-4 dark:border-neutral-800">
-                <div>
-                  <p className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
-                    {data.tenant?.displayName || 'Club Pro'}
-                  </p>
-                  <p className="mt-1 font-mono text-lg font-semibold text-neutral-950 dark:text-white">
-                    {data.receipt.receiptRef}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
-                    {data.tenant?.legalName}
-                  </p>
+                <div className="flex items-start gap-3">
+                  <BrandLogo size="sm" surface="badge" />
+                  <div>
+                    <p className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
+                      {data.tenant?.displayName || 'Club Pro'}
+                    </p>
+                    <p className="mt-1 font-mono text-lg font-semibold text-neutral-950 dark:text-white">
+                      {data.receipt.receiptRef}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+                      {data.tenant?.legalName}
+                    </p>
+                  </div>
                 </div>
                 <StatusBadge status="VERIFIED" />
               </div>

@@ -22,6 +22,7 @@ import {
   X,
   Bell,
 } from 'lucide-react';
+import { BrandLogo } from './BrandLogo';
 import { ThemeToggle } from './ThemeToggle';
 import { AvatarBadge, StatusBadge, apiFetch } from './ui';
 
@@ -275,9 +276,7 @@ export function AppShell({
   const sidebarContent = (
     <div className="flex h-full flex-col border-r border-neutral-200 bg-[#FAFAFA] text-neutral-900 dark:border-neutral-800 dark:bg-[#111111] dark:text-neutral-100">
       <div className="flex h-14 items-center gap-3 border-b border-neutral-200 px-5 dark:border-neutral-800">
-        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-neutral-950 font-mono text-[11px] font-semibold text-white dark:bg-white dark:text-neutral-950">
-          {isPlatform ? 'CP' : auth.tenant?.shortCode || 'CP'}
-        </div>
+        <BrandLogo size="sm" surface="badge" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-xs font-semibold tracking-tight text-neutral-950 dark:text-white">
             {isPlatform ? 'Club Pro Ops' : auth.tenant?.displayName}

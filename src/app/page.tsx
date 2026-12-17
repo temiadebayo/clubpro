@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
+import { BrandLogo } from '@/components/BrandLogo';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
 export default function HomePage() {
@@ -8,9 +9,7 @@ export default function HomePage() {
       <header className="border-b border-neutral-200 dark:border-neutral-800">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-6">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-neutral-950 font-mono text-[11px] font-semibold text-white dark:bg-white dark:text-neutral-950">
-              CP
-            </div>
+            <BrandLogo size="sm" surface="auto" />
             <span className="text-sm font-semibold tracking-tight">Club Pro</span>
           </div>
           <div className="flex items-center gap-2.5">

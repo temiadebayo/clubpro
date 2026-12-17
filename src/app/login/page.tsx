@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
+import { BrandLogo } from '@/components/BrandLogo';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { AlertBanner, SegmentedTabs, apiFetch } from '@/components/ui';
 
@@ -204,9 +205,7 @@ export default function LoginPage() {
       <header className="border-b border-neutral-200 dark:border-neutral-800">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-6">
           <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-neutral-950 font-mono text-[11px] font-semibold text-white dark:bg-white dark:text-neutral-950">
-              CP
-            </div>
+            <BrandLogo size="sm" surface="auto" />
             <span className="text-sm font-semibold tracking-tight">Club Pro</span>
           </Link>
           <ThemeToggle />
@@ -214,13 +213,16 @@ export default function LoginPage() {
       </header>
 
       <main className="mx-auto flex w-full max-w-[440px] flex-1 flex-col justify-center px-6 py-12 space-y-8">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-neutral-950 dark:text-white">
-            Sign in
-          </h1>
-          <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-            Enter your account details or choose a workspace persona below.
-          </p>
+        <div className="space-y-3">
+          <BrandLogo size="lg" surface="auto" />
+          <div>
+            <h1 className="text-2xl font-semibold tracking-[-0.02em] text-neutral-950 dark:text-white">
+              Sign in
+            </h1>
+            <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+              Enter your account details or choose a workspace persona below.
+            </p>
+          </div>
         </div>
 
         {error && <AlertBanner type="error" message={error} onDismiss={() => setError(null)} />}
